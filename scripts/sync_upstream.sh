@@ -49,21 +49,23 @@ if [[ $MERGE_RC -ne 0 ]]; then
     echo "$UNMERGED"
     while IFS= read -r conflict_file; do
         [[ -z "$conflict_file" ]] && continue
-        if [[ "$conflict_file" != "NodeQuality.sh" && "$conflict_file" != "part/header.sh" ]]; then
+        if [[ "$conflict_file" != "NodeQuality.sh" && "$conflict_file" != "part/header.sh" && "$conflict_file" != "README.md" ]]; then
             echo "ERROR: Unexpected conflict in non-patched file: $conflict_file" >&2
             git merge --abort || true
             exit 1
         fi
     done <<< "$UNMERGED"
-    echo "Auto-resolving NodeQuality.sh / part/header.sh from upstream and re-applying patches..."
+    echo "Auto-resolving NodeQuality.sh / part/header.sh / README.md and re-applying patches..."
     git checkout --theirs -- NodeQuality.sh 2>/dev/null || true
     git checkout --theirs -- part/header.sh 2>/dev/null || true
+    git checkout --ours -- README.md 2>/dev/null || true
 else
-    # Even on a clean merge, always regenerate NodeQuality.sh from upstream + deterministic patch
+    # Even on a clean merge, always regenerate patched files and preserve fork README.md
     git show "${UPSTREAM_REF}:NodeQuality.sh" > NodeQuality.sh
     if git cat-file -e "${UPSTREAM_REF}:part/header.sh" 2>/dev/null; then
         git show "${UPSTREAM_REF}:part/header.sh" > part/header.sh
     fi
+    git checkout HEAD -- README.md 2>/dev/null || true
 fi
 
 "$PYTHON_BIN" scripts/patch_nodequality.py NodeQuality.sh --repo "$FORK_REPO"
@@ -71,6 +73,7 @@ fi
 
 git add NodeQuality.sh
 [[ -f part/header.sh ]] && git add part/header.sh
+[[ -f README.md ]] && git add README.md
 
 if git diff --cached --name-only | grep -q '^\.github/workflows/'; then
     echo "ERROR: Upstream changed .github/workflows/; default GITHUB_TOKEN cannot push workflow updates." >&2

@@ -1,42 +1,34 @@
-# NodeQuality
-在沙箱环境中运行vps测试脚本，并排版测试结果
+# NodeQuality（去广告版）
 
-本项目本质上是测试工具集合的**前置加载器和结果后处理**项目。把服务器测试工作的流程给规范化自动化了。
-让测试仅仅是测试，不要留下一堆痕迹；让测试可以更舒服省心，自动排版截图。
+基于 [LloydAsp/NodeQuality](https://github.com/LloydAsp/NodeQuality) 的**去广告优化版 NQ（NodeQuality）**——在临时 chroot 沙箱（BenchOS）中无痕运行 VPS 综合测试（硬件、IP 质量、网络质量、回程路由），测完自动清理环境。
 
-## 特性总结
+## 测试命令
 
-- 全面**拥抱 [xykt](https://github.com/xykt) 脚本方案**，补充其他测试信息，减少重复测试
-- 切换到一个专用的临时**准系统**内测试，测完自动清理，极致的干净，做到**无痕测试**
-- 支持对运行结果自动**导出统一的markdown**格式，[IpQuality](https://www.nodeseek.com/post-105666-1)和[NetQuality](https://www.nodeseek.com/post-287967-1)结果自动截图
-
-使用命令为：
+```bash
+bash <(curl -sL https://raw.githubusercontent.com/mihomoQ/NodeQuality/main/NodeQuality.sh)
 ```
-bash <(curl -sL https://run.NodeQuality.com)
+
+常用参数：
+
+```bash
+# 仅测 IPv4
+bash <(curl -sL https://raw.githubusercontent.com/mihomoQ/NodeQuality/main/NodeQuality.sh) -4
+
+# 仅测 IPv6
+bash <(curl -sL https://raw.githubusercontent.com/mihomoQ/NodeQuality/main/NodeQuality.sh) -6
+
+# 英文输出
+bash <(curl -sL https://raw.githubusercontent.com/mihomoQ/NodeQuality/main/NodeQuality.sh) -E
 ```
-## 沙箱隔离，无痕测试
-测试脚本往往需要加载很多软件和工具，符合**把各种专用工具串起来解决问题的linux哲学**。 为了减少测试过程中安装的软件和产生的临时文件占用空间，将所有测试放在**BenchOS**内。 chroot特别适合作为测试脚本的沙箱工具，因为其**不用额外安装、极致的轻量、只有文件隔离而没有网络和内存隔离**。
 
-具体的沙箱化方案：
-- 使用一个debian系统的rootfs作为测试的准系统
-- 使用chroot临时切换到准系统(称为BenchOS)，无需重装系统或者安装docker/虚拟机
-- 在BenchOS内**预装好常见的程序**，使用时**进行挂载，使用后进行卸载，自动删除准系统数据**，干干净净，清清爽爽
-- 除了需要curl下载文件的命令，**不需要额外安装**任何程序到vps上
-- 测试完传到临时剪切板网页，清理所有加载的数据
+## 相对上游的主要改动
 
-## 自动排版，自动截图，自动传图床，一键导出
-配套提供一个**现代化**的网页粘贴板和排版工具，保留了原有的文本高亮。
-IP质量 和 网络质量 的结果自动截图，预留一定的边距，使其更加美观。
-
-[预览地址](https://nodequality.com/r/IHfGBj2jD8OT7BqBNUbCWTWV3XRIbpMB)
-
-## “拼好脚本”，减少重复测试
-
-目前方案是选取了**Yabs + IP质量 + 网络质量 + 融合怪的部分功能**，重新整合后的脚本。这种组合兼顾信息的全面性和直观性。
+- **移除所有赞助广告**：运行时流式过滤 `Hardware.Check.Place` 与 `Net.Check.Place` 的 `show_ad()` 及广告资源请求，无赞助横幅刷屏。
+- **集成优化版 IPQuality**：IP 质量检测自动调用 [mihomoQ/IPQuality](https://github.com/mihomoQ/IPQuality)（去广告、修复 Reddit/Netflix/AmazonPV/TikTok、新增 IGAudio / Meta / Spotify 与 5×2 紧凑双栏排版）。
+- **精简报告抬头**：清理原频道/外链信息，统一日期版本号。
+- **自动同步上游提交**：通过 GitHub Actions 每 6 小时自动同步 `LloydAsp/NodeQuality` 新提交，遇冲突时自动重打补丁并通过校验。
 
 ## 致谢
-特别感谢[xykt](https://github.com/xykt)，本项目归根到底是**以xy脚本为核心的封装和后处理**；项目名也来自于xykt。
 
-感谢[融合怪脚本](https://github.com/spiritLHLS/ecs)，为了保证可比性，sysbench部分采用了融合怪的脚本片段
-
-感谢[16图床](https://111666.best/)提供的图片数据储存支持和上传接口对接协助
+- 上游项目：[LloydAsp/NodeQuality](https://github.com/LloydAsp/NodeQuality)
+- 核心子脚本：[xykt](https://github.com/xykt)（HardwareQuality / IPQuality / NetQuality）
