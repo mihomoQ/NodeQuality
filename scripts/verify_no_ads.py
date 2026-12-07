@@ -87,9 +87,31 @@ def verify_static(script_path: Path, repo: str, bash_bin: str) -> str:
     if "github.com/LloydAsp/NodeQuality/releases/" not in text:
         raise AssertionError("bench_os_url should remain pointing to upstream LloydAsp/NodeQuality releases")
 
-    # Verify raw_file_prefix points to fork
+    # Verify raw_file_prefix and start_ascii GitHub URLs point to fork
     if f"raw.githubusercontent.com/{repo}/" not in text:
         raise AssertionError(f"raw_file_prefix does not point to {repo}")
+    if f"github.com/{repo}" not in text:
+        raise AssertionError(f"start_ascii() does not reference github.com/{repo}")
+    if "Github: github.com/LloydAsp/NodeQuality" in text or "仓库：github.com/LloydAsp/NodeQuality" in text:
+        raise AssertionError("Upstream github.com/LloydAsp/NodeQuality still appears in start_ascii()")
+    if "run.NodeQuality.com" in text:
+        raise AssertionError("Upstream run.NodeQuality.com command still appears in NodeQuality.sh")
+
+    # Verify part/header.sh if present
+    header_path = script_path.parent / "part" / "header.sh"
+    if header_path.is_file():
+        hdr_raw = header_path.read_bytes()
+        if b"\r" in hdr_raw:
+            raise AssertionError(f"{header_path} contains CR bytes; must be pure LF.")
+        hdr_txt = hdr_raw.decode("utf-8")
+        if f"https://github.com/{repo}" not in hdr_txt:
+            raise AssertionError(f"{header_path} missing fork GitHub URL")
+        for forbidden in ("t.me/nodeselect", "NodeQuality.com", "LloydAsp"):
+            if forbidden in hdr_txt:
+                raise AssertionError(f"{header_path} still contains forbidden text: {forbidden}")
+        hchk = run_bash(bash_bin, ["-n", str(header_path)])
+        if hchk.returncode != 0:
+            raise AssertionError(f"bash -n failed on {header_path}:\n{hchk.stderr.decode('utf-8', 'replace')}")
 
     # Verify IP.Check.Place was redirected to forked IPQuality
     expected_ipq = default_ipquality_url(repo)

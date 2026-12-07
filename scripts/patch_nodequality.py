@@ -10,6 +10,28 @@ from pathlib import Path
 
 HELPER_START = "# >>> NQ_NO_ADS_HELPER_START"
 HELPER_END = "# <<< NQ_NO_ADS_HELPER_END"
+NQ_HEADER_VERSION = "v2026-12-07"
+
+
+def build_header_script(repo: str, version: str = NQ_HEADER_VERSION) -> str:
+    git_url = f"https://github.com/{repo}"
+    git_pad = " " * max(0, (72 - len(git_url)) // 2)
+    # "报告时间：2026-12-07 22:06:00 CST  脚本版本：" is 45 display cols + len(version)
+    ver_line_w = 45 + len(version)
+    ver_pad = " " * max(0, (72 - ver_line_w) // 2)
+    return (
+        "#!/bin/bash\n"
+        "\n"
+        "HEADING_DATE=\"$(TZ='Asia/Shanghai' date +'%Y-%m-%d %H:%M:%S CST')\"\n"
+        "echo -ne \"\\e[0;36m\"\n"
+        "cat <<-EOF\n"
+        "########################################################################\n"
+        f"{git_pad}{git_url}\n"
+        f"{ver_pad}报告时间：$HEADING_DATE  脚本版本：{version}\n"
+        "########################################################################\n"
+        "EOF\n"
+        "echo -ne \"\\033[0m\"\n"
+    )
 
 
 def _bash_single_quote(text: str) -> str:
@@ -103,6 +125,26 @@ def patch_content(source: str, repo: str, ipquality_url: str | None = None) -> s
     text = source.replace("\r\n", "\n").replace("\r", "\n")
     text = strip_existing_helper(text)
     ipq_url = ipquality_url or default_ipquality_url(repo)
+
+    # 0. Update start_ascii() GitHub repo link to fork and drop noisy/upstream Command line
+    text = re.sub(
+        r"^(Github:\s*)github\.com/[^/\s]+/[^/\s]+$",
+        rf"\1github.com/{repo}",
+        text,
+        flags=re.MULTILINE,
+    )
+    text = re.sub(
+        r"^(仓库：)github\.com/[^/\s]+/[^/\s]+$",
+        rf"\1github.com/{repo}",
+        text,
+        flags=re.MULTILINE,
+    )
+    text = re.sub(
+        r"^(?:Command:\s*|命令：)bash <\(curl -sL https?://[^\n]+\)\n",
+        "",
+        text,
+        flags=re.MULTILINE,
+    )
 
     lines = text.split("\n")
     helper_block = build_helper_block()
@@ -234,20 +276,43 @@ def main() -> int:
         action="store_true",
         help="Check whether the script is already patched without modifying it.",
     )
+    parser.add_argument(
+        "--header",
+        type=Path,
+        default=None,
+        help="Optional path to part/header.sh (defaults to sibling part/header.sh if it exists).",
+    )
     args = parser.parse_args()
 
     original = args.script.read_bytes().decode("utf-8")
     patched = patch_content(original, args.repo)
 
+    header_path = args.header
+    if header_path is None:
+        candidate = args.script.parent / "part" / "header.sh"
+        if candidate.is_file():
+            header_path = candidate
+
+    expected_header = build_header_script(args.repo) if header_path is not None else None
+
     if args.check:
         if original != patched:
             print(f"{args.script} is not up-to-date with the ad-removal patch.", file=sys.stderr)
             return 1
-        print(f"{args.script} matches the expected ad-removal patch.")
+        if header_path is not None and expected_header is not None:
+            cur_hdr = header_path.read_bytes().decode("utf-8")
+            if cur_hdr != expected_header:
+                print(f"{header_path} is not up-to-date with the header patch.", file=sys.stderr)
+                return 1
+        print(f"{args.script} matches the expected patch.")
         return 0
 
     args.script.write_bytes(patched.encode("utf-8"))
-    print(f"Patched {args.script} successfully (repo={args.repo}).")
+    if header_path is not None and expected_header is not None:
+        header_path.write_bytes(expected_header.encode("utf-8"))
+        print(f"Patched {args.script} and {header_path} successfully (repo={args.repo}).")
+    else:
+        print(f"Patched {args.script} successfully (repo={args.repo}).")
     return 0
 
 

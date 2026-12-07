@@ -102,8 +102,7 @@ The benchmark will be performed in a temporary system, and all traces will be de
 Therefore, it has no impact on the original environment and supports almost all linux systems.
 
 Author: Lloyd@nodeseek.com
-Github: github.com/LloydAsp/NodeQuality
-Command: bash <(curl -sL https://run.NodeQuality.com)
+Github: github.com/mihomoQ/NodeQuality
 EOF
     else
         cat <<'EOF'
@@ -113,8 +112,7 @@ EOF
 因此，它不会对原始环境产生任何影响，并且支持几乎所有 Linux 系统
 
 作者：Lloyd@nodeseek.com
-仓库：github.com/LloydAsp/NodeQuality
-命令：bash <(curl -sL https://run.NodeQuality.com)
+仓库：github.com/mihomoQ/NodeQuality
 EOF
     fi
     echo -e "\033[0m"
