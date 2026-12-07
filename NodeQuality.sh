@@ -3,7 +3,20 @@
 current_time="$(date +%Y_%m_%d_%H_%M_%S)"
 work_dir=".nodequality$current_time"
 bench_os_url="https://github.com/LloydAsp/NodeQuality/releases/download/v0.0.2/BenchOs.tar.gz"
-raw_file_prefix="https://raw.githubusercontent.com/LloydAsp/NodeQuality/refs/heads/main"
+raw_file_prefix="https://raw.githubusercontent.com/mihomoQ/NodeQuality/refs/heads/main"
+
+# >>> NQ_NO_ADS_HELPER_START
+function _nq_strip_ads(){
+    sed -E \
+        -e 's/^[[:space:]]*(function[[:space:]]+)?show_ad[[:space:]]*(\(\))?[[:space:]]*[{]/show_ad(){ ADLines=0; return 0; }; _nq_disabled_show_ad(){/' \
+        -e 's/^[[:space:]]*show_ad[[:space:]]*;?[[:space:]]*$/ADLines=0/' \
+        -e 's#curl([[:space:]]+[^[:space:]|;&)"'\'']+)*[[:space:]]+("[^"]*ref/(ad[^"]*|sponsor)\.ans"|'\''[^'\'']*ref/(ad[^'\'']*|sponsor)\.ans'\''|[^[:space:]"'\''|;&)]*ref/(ad[^[:space:]"'\''|;&)]*|sponsor)\.ans)#false#g'
+}
+
+function _nq_curl_no_ad(){
+    curl "$@" | _nq_strip_ads
+}
+# <<< NQ_NO_ADS_HELPER_END
 
 if uname -m | grep -Eq 'arm|aarch64'; then
     bench_os_url="https://github.com/LloydAsp/NodeQuality/releases/download/v0.0.2/BenchOs-arm.tar.gz"
@@ -408,23 +421,23 @@ function run_HardwareQuality(){
     [[ "$run_hardware_quality_test" =~ ^[Vv]$ ]] && params=" -V"
     pre_fetch_info # HQ预处理
     payload=$(declare -p osinfo meminfo diskinfo) # HQ预处理
-    curl -Ls https://Hardware.Check.Place | chroot_run "env NQENV=$(printf '%q' "$payload") bash -s -- $opt_lang $params -y -o /result/$hardware_quality_json_filename" # HQ预处理
+    _nq_curl_no_ad -Ls https://Hardware.Check.Place | chroot_run "env NQENV=$(printf '%q' "$payload") bash -s -- $opt_lang $params -y -o /result/$hardware_quality_json_filename" # HQ预处理
     # 原始语句为：chroot_run bash <(curl -Ls https://Hardware.Check.Place) $opt_lang -y -o /result/$hardware_quality_json_filename
 }
 
 
 function run_ip_quality(){
-    chroot_run bash <(curl -Ls https://IP.Check.Place) $opt_ipv $opt_lang -y -o /result/$ip_quality_json_filename
+    chroot_run bash <(_nq_curl_no_ad -Ls https://IP.Check.Place) $opt_ipv $opt_lang -y -o /result/$ip_quality_json_filename
 }
 
 function run_net_quality(){
     local params=""
     [[ "$run_net_quality_test" =~ ^[Ll]$ ]] && params=" -L"
-    chroot_run bash <(curl -Ls https://Net.Check.Place) $opt_ipv $opt_lang $params -y -o /result/$net_quality_json_filename
+    chroot_run bash <(_nq_curl_no_ad -Ls https://Net.Check.Place) $opt_ipv $opt_lang $params -y -o /result/$net_quality_json_filename
 }
 
 function run_net_trace(){
-    chroot_run bash <(curl -Ls https://Net.Check.Place) $opt_ipv $opt_lang -R -n -S 123 -o /result/$backroute_trace_json_filename
+    chroot_run bash <(_nq_curl_no_ad -Ls https://Net.Check.Place) $opt_ipv $opt_lang -R -n -S 123 -o /result/$backroute_trace_json_filename
 }
 
 uploadAPI="https://api.nodequality.com/api/v1/record"
