@@ -49,17 +49,22 @@ def build_helper_block() -> str:
 
 
 TARGET_URL_RE = re.compile(
-    r"https?://[^\s\"'|)>]*(?:check\.place|raw\.githubusercontent\.com/xykt/)",
+    r"https?://[^\s\"'|)>]*(?:check\.place|raw\.githubusercontent\.com/(?:xykt|[^/]+/IPQuality)/)",
+    re.IGNORECASE,
+)
+
+IP_CHECK_PLACE_URL_RE = re.compile(
+    r"https?://ip\.check\.place\b",
     re.IGNORECASE,
 )
 
 CURL_TARGET_RE = re.compile(
-    r"(?<![\w-])curl(?=\s+[^|;&)\n]*https?://[^\s\"'|)>]*(?:check\.place|raw\.githubusercontent\.com/xykt/))",
+    r"(?<![\w-])curl(?=\s+[^|;&)\n]*https?://[^\s\"'|)>]*(?:check\.place|raw\.githubusercontent\.com/(?:xykt|[^/]+/IPQuality)/))",
     re.IGNORECASE,
 )
 
 QUOTED_CHROOT_TARGET_RE = re.compile(
-    r"""^\s*chroot_run\s+["'].*https?://[^\s"'|)>]*(?:check\.place|raw\.githubusercontent\.com/xykt/)""",
+    r"""^\s*chroot_run\s+["'].*https?://[^\s"'|)>]*(?:check\.place|raw\.githubusercontent\.com/(?:xykt|[^/]+/IPQuality)/)""",
     re.IGNORECASE,
 )
 
@@ -88,10 +93,16 @@ def strip_existing_helper(text: str) -> str:
     return fallback.sub("\n", text)
 
 
-def patch_content(source: str, repo: str) -> str:
+def default_ipquality_url(repo: str) -> str:
+    owner = repo.split("/", 1)[0]
+    return f"https://raw.githubusercontent.com/{owner}/IPQuality/main/ip.sh"
+
+
+def patch_content(source: str, repo: str, ipquality_url: str | None = None) -> str:
     # Normalize CRLF/CR to LF
     text = source.replace("\r\n", "\n").replace("\r", "\n")
     text = strip_existing_helper(text)
+    ipq_url = ipquality_url or default_ipquality_url(repo)
 
     lines = text.split("\n")
     helper_block = build_helper_block()
@@ -100,6 +111,7 @@ def patch_content(source: str, repo: str) -> str:
     helper_inserted = False
     raw_prefix_updated = False
     checkplace_calls = 0
+    ipquality_redirected = 0
 
     for idx, line in enumerate(lines):
         stripped = line.lstrip()
@@ -128,7 +140,14 @@ def patch_content(source: str, repo: str) -> str:
                 f"update scripts/patch_nodequality.py to handle this layout:\n{line}"
             )
 
-        # 4. Rewrite curl calls fetching Check.Place / xykt scripts to _nq_curl_no_ad
+        # 3b. Redirect IP.Check.Place to our enhanced ad-free IPQuality fork
+        if IP_CHECK_PLACE_URL_RE.search(line):
+            line, redir_count = IP_CHECK_PLACE_URL_RE.subn(ipq_url, line)
+            ipquality_redirected += redir_count
+        elif ipq_url in line:
+            ipquality_redirected += 1
+
+        # 4. Rewrite curl calls fetching Check.Place / IPQuality scripts to _nq_curl_no_ad
         if TARGET_URL_RE.search(line):
             if "_nq_curl_no_ad" in line:
                 checkplace_calls += 1
@@ -136,7 +155,7 @@ def patch_content(source: str, repo: str) -> str:
                 new_line, count = CURL_TARGET_RE.subn("_nq_curl_no_ad", line)
                 if count == 0:
                     raise RuntimeError(
-                        f"Line {idx + 1} references Check.Place/xykt URL without a patchable curl call:\n{line}"
+                        f"Line {idx + 1} references Check.Place/IPQuality URL without a patchable curl call:\n{line}"
                     )
                 line = new_line
                 checkplace_calls += count
@@ -160,7 +179,11 @@ def patch_content(source: str, repo: str) -> str:
 
     if checkplace_calls < 1:
         raise RuntimeError(
-            "Expected at least 1 Check.Place/xykt invocation in NodeQuality.sh, found 0."
+            "Expected at least 1 Check.Place/IPQuality invocation in NodeQuality.sh, found 0."
+        )
+    if ipquality_redirected < 1:
+        raise RuntimeError(
+            "Expected IP.Check.Place to be redirected to the forked IPQuality URL, found 0 matches."
         )
 
     result = "\n".join(out_lines)

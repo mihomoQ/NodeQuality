@@ -427,7 +427,7 @@ function run_HardwareQuality(){
 
 
 function run_ip_quality(){
-    chroot_run bash <(_nq_curl_no_ad -Ls https://IP.Check.Place) $opt_ipv $opt_lang -y -o /result/$ip_quality_json_filename
+    chroot_run bash <(_nq_curl_no_ad -Ls https://raw.githubusercontent.com/mihomoQ/IPQuality/main/ip.sh) $opt_ipv $opt_lang -y -o /result/$ip_quality_json_filename
 }
 
 function run_net_quality(){

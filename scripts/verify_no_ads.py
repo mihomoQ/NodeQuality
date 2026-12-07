@@ -19,13 +19,14 @@ from patch_nodequality import (
     CURL_TARGET_RE,
     HELPER_END,
     HELPER_START,
+    IP_CHECK_PLACE_URL_RE,
     TARGET_URL_RE,
+    default_ipquality_url,
     patch_content,
 )
 
-LIVE_SCRIPTS = [
+LIVE_CHECKPLACE_SCRIPTS = [
     ("HardwareQuality", "https://Hardware.Check.Place"),
-    ("IPQuality", "https://IP.Check.Place"),
     ("NetQuality", "https://Net.Check.Place"),
 ]
 
@@ -90,7 +91,12 @@ def verify_static(script_path: Path, repo: str, bash_bin: str) -> str:
     if f"raw.githubusercontent.com/{repo}/" not in text:
         raise AssertionError(f"raw_file_prefix does not point to {repo}")
 
-    # Verify all Check.Place / xykt calls are routed through _nq_curl_no_ad
+    # Verify IP.Check.Place was redirected to forked IPQuality
+    expected_ipq = default_ipquality_url(repo)
+    if expected_ipq not in text:
+        raise AssertionError(f"Expected forked IPQuality URL {expected_ipq} in NodeQuality.sh")
+
+    # Verify all Check.Place / IPQuality calls are routed through _nq_curl_no_ad
     in_helper = False
     wrapped_count = 0
     for lineno, line in enumerate(text.splitlines(), start=1):
@@ -102,6 +108,8 @@ def verify_static(script_path: Path, repo: str, bash_bin: str) -> str:
             continue
         if in_helper or line.lstrip().startswith("#"):
             continue
+        if IP_CHECK_PLACE_URL_RE.search(line):
+            raise AssertionError(f"Unredirected IP.Check.Place call on line {lineno}: {line}")
         if TARGET_URL_RE.search(line):
             if CURL_TARGET_RE.search(line):
                 raise AssertionError(f"Unpatched curl call on line {lineno}: {line}")
@@ -200,8 +208,8 @@ echo "ALT_OK ADLines=$ADLines"
     print("[PASS] Synthetic ad-stripping unit tests")
 
 
-def verify_live(helper_code: str, bash_bin: str) -> None:
-    for name, url in LIVE_SCRIPTS:
+def verify_live(helper_code: str, bash_bin: str, repo: str) -> None:
+    for name, url in LIVE_CHECKPLACE_SCRIPTS:
         req = urllib.request.Request(url, headers={"User-Agent": "curl/8.5.0"})
         with urllib.request.urlopen(req, timeout=20) as resp:
             original = resp.read().decode("utf-8")
@@ -232,8 +240,6 @@ def verify_live(helper_code: str, bash_bin: str) -> None:
         if re.search(r"curl[^\n]*ref/(?:ad[^\s\"']*|sponsor)\.ans", stripped):
             raise AssertionError(f"Live {name}: ref/ad*.ans or ref/sponsor.ans curl still present!")
 
-        # 4. Source only the function definitions (stop before top-level main calls) or verify show_ad executes cleanly
-        # Extract the replaced show_ad line and verify executing it sets ADLines=0 with empty output
         test_run = run_bash(
             bash_bin,
             ["-c", "ADLines=99; show_ad(){ ADLines=0; return 0; }; show_ad; printf '%s' \"$ADLines\""],
@@ -242,6 +248,28 @@ def verify_live(helper_code: str, bash_bin: str) -> None:
             raise AssertionError(f"Live {name}: show_ad stub check failed")
 
         print(f"[PASS] Live check: {name} ({url}) -> syntax OK, show_ad neutralized, 0 ad fetches")
+
+    # Also verify live forked IPQuality script works cleanly through _nq_strip_ads and has enhanced checks
+    ipq_url = default_ipquality_url(repo)
+    req = urllib.request.Request(ipq_url, headers={"User-Agent": "curl/8.5.0"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        ipq_src = resp.read().decode("utf-8")
+    ipq_stripped = strip_with_real_helper(bash_bin, helper_code, ipq_src)
+    with tempfile.NamedTemporaryFile("wb", suffix=".sh", delete=False) as tf:
+        tf.write(ipq_stripped.encode("utf-8"))
+        tmp_path = Path(tf.name)
+    try:
+        chk = run_bash(bash_bin, ["-n", str(tmp_path)])
+        if chk.returncode != 0:
+            raise AssertionError(f"bash -n failed on live forked IPQuality:\n{chk.stderr.decode('utf-8', 'replace')}")
+    finally:
+        tmp_path.unlink(missing_ok=True)
+    for fn in ("MediaUnlockTest_Reddit", "MediaUnlockTest_InstagramAudio", "MediaUnlockTest_Meta"):
+        if f"{fn}()" not in ipq_stripped:
+            raise AssertionError(f"Live forked IPQuality missing {fn}()")
+    if re.search(r"ref/(?:ad[^\s\"']*|sponsor)\.ans", ipq_stripped):
+        raise AssertionError("Live forked IPQuality contains ad .ans reference!")
+    print(f"[PASS] Live check: Forked IPQuality ({ipq_url}) -> syntax OK, 0 ads, Reddit/InstagramAudio/Meta present")
 
 
 def main() -> int:
@@ -270,7 +298,7 @@ def main() -> int:
     helper_code = extract_helper_code(text)
     verify_synthetic(helper_code, bash_bin)
     if args.live:
-        verify_live(helper_code, bash_bin)
+        verify_live(helper_code, bash_bin, args.repo)
 
     print("All verifications passed!")
     return 0
