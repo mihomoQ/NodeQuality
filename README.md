@@ -1,34 +1,34 @@
-# NodeQuality（去广告版）
+# NodeQuality
 
-基于 [LloydAsp/NodeQuality](https://github.com/LloydAsp/NodeQuality) 的**去广告优化版 NQ（NodeQuality）**——在临时 chroot 沙箱（BenchOS）中无痕运行 VPS 综合测试（硬件、IP 质量、网络质量、回程路由），测完自动清理环境。
+基于 [LloydAsp/NodeQuality](https://github.com/LloydAsp/NodeQuality) 自用修改的去广告版 NQ，在临时 chroot 沙箱（BenchOS）里跑完硬件、IP、网络和回程测试后自动清理，通过 GitHub Actions 每 6 小时自动同步上游更新。
 
-## 测试命令
+## 使用方法
+
+```bash
+bash <(curl -sL https://ba.sh/nodequality)
+```
+
+备用地址（GitHub Raw）：
 
 ```bash
 bash <(curl -sL https://raw.githubusercontent.com/mihomoQ/NodeQuality/main/NodeQuality.sh)
 ```
 
-常用参数：
+支持原版所有命令行参数，直接加在后面即可，例如：
 
 ```bash
-# 仅测 IPv4
-bash <(curl -sL https://raw.githubusercontent.com/mihomoQ/NodeQuality/main/NodeQuality.sh) -4
-
-# 仅测 IPv6
-bash <(curl -sL https://raw.githubusercontent.com/mihomoQ/NodeQuality/main/NodeQuality.sh) -6
-
-# 英文输出
-bash <(curl -sL https://raw.githubusercontent.com/mihomoQ/NodeQuality/main/NodeQuality.sh) -E
+bash <(curl -sL https://ba.sh/nodequality) -4
+bash <(curl -sL https://ba.sh/nodequality) -6
+bash <(curl -sL https://ba.sh/nodequality) -E
 ```
 
-## 相对上游的主要改动
+## 和原版的区别
 
-- **移除所有赞助广告**：运行时流式过滤 `Hardware.Check.Place` 与 `Net.Check.Place` 的 `show_ad()` 及广告资源请求，无赞助横幅刷屏。
-- **集成优化版 IPQuality**：IP 质量检测自动调用 [mihomoQ/IPQuality](https://github.com/mihomoQ/IPQuality)（去广告、修复 Reddit/Netflix/AmazonPV/TikTok、新增 IGAudio / Meta / Spotify 与 5×2 紧凑双栏排版）。
-- **精简报告抬头**：清理原频道/外链信息，统一日期版本号。
-- **自动同步上游提交**：通过 GitHub Actions 每 6 小时自动同步 `LloydAsp/NodeQuality` 新提交，遇冲突时自动重打补丁并通过校验。
+- 去掉了运行过程中拉取的 HardwareQuality / NetQuality / IPQuality 赞助广告
+- IP 质量检测默认改用自维护的 [mihomoQ/IPQuality](https://github.com/mihomoQ/IPQuality)（含 IGAudio / Meta / Spotify 检测、多项解锁修复及 5×2 双栏排版）
+- 精简了启动页里的频道与外链信息
 
 ## 致谢
 
-- 上游项目：[LloydAsp/NodeQuality](https://github.com/LloydAsp/NodeQuality)
-- 核心子脚本：[xykt](https://github.com/xykt)（HardwareQuality / IPQuality / NetQuality）
+- 原项目：[LloydAsp/NodeQuality](https://github.com/LloydAsp/NodeQuality)
+- 测试脚本：[xykt](https://github.com/xykt)（HardwareQuality / IPQuality / NetQuality）
