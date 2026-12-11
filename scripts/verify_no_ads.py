@@ -96,6 +96,8 @@ def verify_static(script_path: Path, repo: str, bash_bin: str) -> str:
         raise AssertionError("Upstream github.com/LloydAsp/NodeQuality still appears in start_ascii()")
     if "run.NodeQuality.com" in text:
         raise AssertionError("Upstream run.NodeQuality.com command still appears in NodeQuality.sh")
+    if "Command: bash <(curl -sL https://ba.sh/NodeQuality)" not in text or "命令：bash <(curl -sL https://ba.sh/NodeQuality)" not in text:
+        raise AssertionError("Short link bash <(curl -sL https://ba.sh/NodeQuality) missing from start_ascii()")
 
     # Verify part/header.sh if present
     header_path = script_path.parent / "part" / "header.sh"
@@ -106,6 +108,8 @@ def verify_static(script_path: Path, repo: str, bash_bin: str) -> str:
         hdr_txt = hdr_raw.decode("utf-8")
         if f"https://github.com/{repo}" not in hdr_txt:
             raise AssertionError(f"{header_path} missing fork GitHub URL")
+        if "bash <(curl -sL https://ba.sh/NodeQuality)" not in hdr_txt:
+            raise AssertionError(f"{header_path} missing short link command")
         for forbidden in ("t.me/nodeselect", "NodeQuality.com", "LloydAsp"):
             if forbidden in hdr_txt:
                 raise AssertionError(f"{header_path} still contains forbidden text: {forbidden}")

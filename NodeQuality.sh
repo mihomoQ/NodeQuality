@@ -103,6 +103,7 @@ Therefore, it has no impact on the original environment and supports almost all 
 
 Author: Lloyd@nodeseek.com
 Github: github.com/mihomoQ/NodeQuality
+Command: bash <(curl -sL https://ba.sh/NodeQuality)
 EOF
     else
         cat <<'EOF'
@@ -113,6 +114,7 @@ EOF
 
 作者：Lloyd@nodeseek.com
 仓库：github.com/mihomoQ/NodeQuality
+命令：bash <(curl -sL https://ba.sh/NodeQuality)
 EOF
     fi
     echo -e "\033[0m"

@@ -10,13 +10,15 @@ from pathlib import Path
 
 HELPER_START = "# >>> NQ_NO_ADS_HELPER_START"
 HELPER_END = "# <<< NQ_NO_ADS_HELPER_END"
-NQ_HEADER_VERSION = "v2026-12-07"
+NQ_HEADER_VERSION = "v2026-12-11"
+NQ_SHORT_CMD = "bash <(curl -sL https://ba.sh/NodeQuality)"
 
 
 def build_header_script(repo: str, version: str = NQ_HEADER_VERSION) -> str:
+    cmd_pad = " " * max(0, (72 - len(NQ_SHORT_CMD)) // 2)
     git_url = f"https://github.com/{repo}"
     git_pad = " " * max(0, (72 - len(git_url)) // 2)
-    # "报告时间：2026-12-07 22:06:00 CST  脚本版本：" is 45 display cols + len(version)
+    # "报告时间：2026-12-11 11:55:00 CST  脚本版本：" is 45 display cols + len(version)
     ver_line_w = 45 + len(version)
     ver_pad = " " * max(0, (72 - ver_line_w) // 2)
     return (
@@ -26,6 +28,7 @@ def build_header_script(repo: str, version: str = NQ_HEADER_VERSION) -> str:
         "echo -ne \"\\e[0;36m\"\n"
         "cat <<-EOF\n"
         "########################################################################\n"
+        f"{cmd_pad}{NQ_SHORT_CMD}\n"
         f"{git_pad}{git_url}\n"
         f"{ver_pad}报告时间：$HEADING_DATE  脚本版本：{version}\n"
         "########################################################################\n"
@@ -126,22 +129,22 @@ def patch_content(source: str, repo: str, ipquality_url: str | None = None) -> s
     text = strip_existing_helper(text)
     ipq_url = ipquality_url or default_ipquality_url(repo)
 
-    # 0. Update start_ascii() GitHub repo link to fork and drop noisy/upstream Command line
+    # 0. Update start_ascii() GitHub repo link and short-link Command line
+    text = re.sub(
+        r"^(?:Command:\s*|命令：)bash <\(curl -sL https?://[^\n]+\)\n",
+        "",
+        text,
+        flags=re.MULTILINE,
+    )
     text = re.sub(
         r"^(Github:\s*)github\.com/[^/\s]+/[^/\s]+$",
-        rf"\1github.com/{repo}",
+        rf"\1github.com/{repo}\nCommand: {NQ_SHORT_CMD}",
         text,
         flags=re.MULTILINE,
     )
     text = re.sub(
         r"^(仓库：)github\.com/[^/\s]+/[^/\s]+$",
-        rf"\1github.com/{repo}",
-        text,
-        flags=re.MULTILINE,
-    )
-    text = re.sub(
-        r"^(?:Command:\s*|命令：)bash <\(curl -sL https?://[^\n]+\)\n",
-        "",
+        rf"\1github.com/{repo}\n命令：{NQ_SHORT_CMD}",
         text,
         flags=re.MULTILINE,
     )

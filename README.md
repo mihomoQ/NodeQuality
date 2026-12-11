@@ -5,7 +5,7 @@
 ## 使用方法
 
 ```bash
-bash <(curl -sL https://ba.sh/nodequality)
+bash <(curl -sL https://ba.sh/NodeQuality)
 ```
 
 备用地址（GitHub Raw）：
@@ -17,9 +17,9 @@ bash <(curl -sL https://raw.githubusercontent.com/mihomoQ/NodeQuality/main/NodeQ
 兼容原版所有命令行参数，直接附加在命令后即可，例如：
 
 ```bash
-bash <(curl -sL https://ba.sh/nodequality) -4
-bash <(curl -sL https://ba.sh/nodequality) -6
-bash <(curl -sL https://ba.sh/nodequality) -E
+bash <(curl -sL https://ba.sh/NodeQuality) -4
+bash <(curl -sL https://ba.sh/NodeQuality) -6
+bash <(curl -sL https://ba.sh/NodeQuality) -E
 ```
 
 ## 主要改动
