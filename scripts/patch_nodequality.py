@@ -12,10 +12,21 @@ HELPER_START = "# >>> NQ_NO_ADS_HELPER_START"
 HELPER_END = "# <<< NQ_NO_ADS_HELPER_END"
 NQ_HEADER_VERSION = "v2026-12-24"
 NQ_SHORT_CMD = "bash <(curl -sL https://ba.sh/NodeQuality)"
-HQ_AGPL_COMMIT = "229e1934dc4681c4e2e304f25996ad85c4025f16"
-NQ_AGPL_COMMIT = "709e7670e9b2c8be7fa6cfbfb1d606c789dd5ad9"
-HQ_AGPL_URL = f"https://raw.githubusercontent.com/xykt/HardwareQuality/{HQ_AGPL_COMMIT}/hardware.sh"
-NQ_AGPL_URL = f"https://raw.githubusercontent.com/xykt/NetQuality/{NQ_AGPL_COMMIT}/net.sh"
+
+
+def default_hardwarequality_url(repo: str) -> str:
+    owner = repo.split("/", 1)[0]
+    return f"https://raw.githubusercontent.com/{owner}/HardwareQuality/main/hardware.sh"
+
+
+def default_ipquality_url(repo: str) -> str:
+    owner = repo.split("/", 1)[0]
+    return f"https://raw.githubusercontent.com/{owner}/IPQuality/main/ip.sh"
+
+
+def default_netquality_url(repo: str) -> str:
+    owner = repo.split("/", 1)[0]
+    return f"https://raw.githubusercontent.com/{owner}/NetQuality/main/net.sh"
 
 
 def build_header_script(repo: str, version: str = NQ_HEADER_VERSION) -> str:
@@ -78,32 +89,32 @@ def build_helper_block() -> str:
 
 
 TARGET_URL_RE = re.compile(
-    r"https?://[^\s\"'|)>]*(?:check\.place|raw\.githubusercontent\.com/(?:xykt|[^/]+/IPQuality)/)",
+    r"https?://[^\s\"'|)>]*(?:check\.place|raw\.githubusercontent\.com/(?:xykt|[^/]+/(?:HardwareQuality|IPQuality|NetQuality))/)",
     re.IGNORECASE,
 )
 
 HW_CHECK_PLACE_URL_RE = re.compile(
-    r"https?://hardware\.check\.place\b",
+    r"https?://(?:hardware\.check\.place\b|raw\.githubusercontent\.com/xykt/HardwareQuality/[^\s\"'|)>]+)",
     re.IGNORECASE,
 )
 
 IP_CHECK_PLACE_URL_RE = re.compile(
-    r"https?://ip\.check\.place\b",
+    r"https?://(?:ip\.check\.place\b|raw\.githubusercontent\.com/xykt/IPQuality/[^\s\"'|)>]+)",
     re.IGNORECASE,
 )
 
 NET_CHECK_PLACE_URL_RE = re.compile(
-    r"https?://net\.check\.place\b",
+    r"https?://(?:net\.check\.place\b|raw\.githubusercontent\.com/xykt/NetQuality/[^\s\"'|)>]+)",
     re.IGNORECASE,
 )
 
 CURL_TARGET_RE = re.compile(
-    r"(?<![\w-])curl(?=\s+[^|;&)\n]*https?://[^\s\"'|)>]*(?:check\.place|raw\.githubusercontent\.com/(?:xykt|[^/]+/IPQuality)/))",
+    r"(?<![\w-])curl(?=\s+[^|;&)\n]*https?://[^\s\"'|)>]*(?:check\.place|raw\.githubusercontent\.com/(?:xykt|[^/]+/(?:HardwareQuality|IPQuality|NetQuality))/))",
     re.IGNORECASE,
 )
 
 QUOTED_CHROOT_TARGET_RE = re.compile(
-    r"""^\s*chroot_run\s+["'].*https?://[^\s"'|)>]*(?:check\.place|raw\.githubusercontent\.com/(?:xykt|[^/]+/IPQuality)/)""",
+    r"""^\s*chroot_run\s+["'].*https?://[^\s"'|)>]*(?:check\.place|raw\.githubusercontent\.com/(?:xykt|[^/]+/(?:HardwareQuality|IPQuality|NetQuality))/)""",
     re.IGNORECASE,
 )
 
@@ -132,12 +143,13 @@ def strip_existing_helper(text: str) -> str:
     return fallback.sub("\n", text)
 
 
-def default_ipquality_url(repo: str) -> str:
-    owner = repo.split("/", 1)[0]
-    return f"https://raw.githubusercontent.com/{owner}/IPQuality/main/ip.sh"
-
-
-def patch_content(source: str, repo: str, ipquality_url: str | None = None) -> str:
+def patch_content(
+    source: str,
+    repo: str,
+    ipquality_url: str | None = None,
+    hardwarequality_url: str | None = None,
+    netquality_url: str | None = None,
+) -> str:
     # Normalize CRLF/CR to LF
     text = source.replace("\r\n", "\n").replace("\r", "\n")
     text = strip_existing_helper(text)
@@ -152,13 +164,15 @@ def patch_content(source: str, repo: str, ipquality_url: str | None = None) -> s
         "# ==============================================================================\n"
         f"# Project:   NodeQuality (https://github.com/{repo})\n"
         "# Upstream:  https://github.com/LloydAsp/NodeQuality (AGPL-3.0)\n"
-        "# Modified:  2026-12-24 by mihomoQ (ad-free, pinned AGPL-3.0 HQ/NQ & forked IQ)\n"
+        "# Modified:  2026-12-24 by mihomoQ (ad-free, standalone AGPL-3.0 HQ/IQ/NQ)\n"
         "# License:   GNU Affero General Public License v3.0 (AGPL-3.0) - see LICENSE\n"
         "# ==============================================================================\n"
     )
     if text.startswith("#!/bin/bash\n"):
         text = "#!/bin/bash\n" + agpl_notice + text[len("#!/bin/bash\n"):]
+    hq_url = hardwarequality_url or default_hardwarequality_url(repo)
     ipq_url = ipquality_url or default_ipquality_url(repo)
+    nq_url = netquality_url or default_netquality_url(repo)
 
     # 0. Update start_ascii() GitHub repo link and short-link Command line
     text = re.sub(
@@ -218,11 +232,11 @@ def patch_content(source: str, repo: str, ipquality_url: str | None = None) -> s
                 f"update scripts/patch_nodequality.py to handle this layout:\n{line}"
             )
 
-        # 3b. Pin Hardware.Check.Place & Net.Check.Place to last AGPL-3.0 commits and redirect IP.Check.Place to fork
+        # 3b. Redirect Hardware/IP/Net.Check.Place (and legacy xykt raw URLs) to standalone AGPL-3.0 repos
         if HW_CHECK_PLACE_URL_RE.search(line):
-            line, redir_count = HW_CHECK_PLACE_URL_RE.subn(HQ_AGPL_URL, line)
+            line, redir_count = HW_CHECK_PLACE_URL_RE.subn(hq_url, line)
             hq_redirected += redir_count
-        elif HQ_AGPL_URL in line:
+        elif hq_url in line:
             hq_redirected += 1
 
         if IP_CHECK_PLACE_URL_RE.search(line):
@@ -232,9 +246,9 @@ def patch_content(source: str, repo: str, ipquality_url: str | None = None) -> s
             ipquality_redirected += 1
 
         if NET_CHECK_PLACE_URL_RE.search(line):
-            line, redir_count = NET_CHECK_PLACE_URL_RE.subn(NQ_AGPL_URL, line)
+            line, redir_count = NET_CHECK_PLACE_URL_RE.subn(nq_url, line)
             nq_redirected += redir_count
-        elif NQ_AGPL_URL in line:
+        elif nq_url in line:
             nq_redirected += 1
 
         # 4. Rewrite curl calls fetching Check.Place / IPQuality scripts to _nq_curl_no_ad

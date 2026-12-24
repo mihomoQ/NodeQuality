@@ -25,8 +25,10 @@ bash <(curl -sL https://ba.sh/NodeQuality) -E
 ## 主要改动
 
 - 移除运行过程中拉取的 HardwareQuality / NetQuality / IPQuality 赞助广告
-- `HardwareQuality`（commit `229e193`）与 `NetQuality`（commit `709e767`）均锁定至上游 2026-12-12 更改协议前的最后一个 **AGPLv3** 版本，不拉取后续变更协议的版本
-- IP 质量检测默认切换为基于 AGPLv3 维护的 [mihomoQ/IPQuality](https://github.com/mihomoQ/IPQuality)（含 RDAP 网段归属与租赁识别、ProxyCheck、IGAudio / Meta / Spotify 检测、11 家现代邮局与 40 个活跃 DNSBL）
+- 三个子脚本均切换为基于纯 **AGPLv3** 历史版本独立维护的自有仓库，彻底脱钩上游 2026-12-12 变更协议后的版本：
+  - [mihomoQ/HardwareQuality](https://github.com/mihomoQ/HardwareQuality)（基于 `229e193`）
+  - [mihomoQ/NetQuality](https://github.com/mihomoQ/NetQuality)（基于 `709e767`）
+  - [mihomoQ/IPQuality](https://github.com/mihomoQ/IPQuality)（基于 `7eb9bd0`，含 RDAP 网段归属与租赁识别、ProxyCheck、IGAudio / Meta / Spotify 检测、11 家现代邮局与 51 个 IPv4 + 7 个原生 IPv6 活跃 DNSBL）
 - 精简启动页中的频道与外链信息
 
 ## 致谢
