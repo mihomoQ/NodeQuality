@@ -1,8 +1,8 @@
 # NodeQuality
 
-基于 [LloydAsp/NodeQuality](https://github.com/LloydAsp/NodeQuality)（AGPLv3）修改的去广告版 NQ，在临时 chroot 沙箱（BenchOS）中运行硬件、IP、网络及回程测试，完成后自动清理环境，继续遵循 **GNU AGPLv3** 协议开源。
+无广告的 VPS 综合体检脚本，在临时 chroot 沙箱（BenchOS）中运行硬件、IP、网络与三网回程测试，完成后自动清理环境，不污染宿主机。
 
-## 使用方法
+## 快速开始
 
 ```bash
 bash <(curl -sL https://ba.sh/NodeQuality)
@@ -14,24 +14,28 @@ bash <(curl -sL https://ba.sh/NodeQuality)
 bash <(curl -sL https://raw.githubusercontent.com/mihomoQ/NodeQuality/main/NodeQuality.sh)
 ```
 
-兼容原版所有命令行参数，直接附加在命令后即可，例如：
+## 检测项
 
-```bash
-bash <(curl -sL https://ba.sh/NodeQuality) -4
-bash <(curl -sL https://ba.sh/NodeQuality) -6
-bash <(curl -sL https://ba.sh/NodeQuality) -E
-```
+全部子脚本均已切换为纯 **AGPLv3** 独立维护的无广告版本，并在调用层保留去广告过滤：
 
-## 主要改动
+| 模块 | 来源仓库 | 说明 |
+| :--- | :--- | :--- |
+| **硬件质量** | [mihomoQ/HardwareQuality](https://github.com/mihomoQ/HardwareQuality) | 虚拟化、OS、CPU、GPU、内存、硬盘与性能跑分（交互可选默认 `y` / 快速 `f` / 深度 `v`） |
+| **IP 质量与解锁** | [mihomoQ/IPQuality](https://github.com/mihomoQ/IPQuality) | MaxMind、5 大 RIR RDAP 网段归属与租赁、ProxyCheck、10 项流媒体/社交/AI 解锁、11 家邮局与 51 IPv4 + 7 IPv6 活跃 DNSBL |
+| **网络质量** | [mihomoQ/NetQuality](https://github.com/mihomoQ/NetQuality) | BGP、NAT、接入连通性、大陆三网延迟与路由、国内 Speedtest 与国际 iPerf3（交互可选低流量 `l`） |
+| **三网回程路由** | [mihomoQ/NetQuality](https://github.com/mihomoQ/NetQuality) | 基于 `-R -n -S 123` 输出三网完整回程路由追踪 |
 
-- 移除运行过程中拉取的 HardwareQuality / NetQuality / IPQuality 赞助广告
-- 三个子脚本均切换为基于纯 **AGPLv3** 历史版本独立维护的自有仓库，彻底脱钩上游 2026-12-12 变更协议后的版本：
-  - [mihomoQ/HardwareQuality](https://github.com/mihomoQ/HardwareQuality)（基于 `229e193`）
-  - [mihomoQ/NetQuality](https://github.com/mihomoQ/NetQuality)（基于 `709e767`）
-  - [mihomoQ/IPQuality](https://github.com/mihomoQ/IPQuality)（基于 `7eb9bd0`，含 RDAP 网段归属与租赁识别、ProxyCheck、IGAudio / Meta / Spotify 检测、11 家现代邮局与 51 个 IPv4 + 7 个原生 IPv6 活跃 DNSBL）
-- 精简启动页中的频道与外链信息
+## 常用参数
 
-## 致谢
+参数直接追加在命令后，例如 `bash <(curl -sL https://ba.sh/NodeQuality) -4 -E`：
 
-- 上游项目：[LloydAsp/NodeQuality](https://github.com/LloydAsp/NodeQuality)
-- 测试脚本：[xykt](https://github.com/xykt)（HardwareQuality / IPQuality / NetQuality 的 AGPLv3 历史版本）
+| 参数 | 说明 |
+| :--- | :--- |
+| `-4` / `-6` | 仅测试 IPv4 / IPv6 |
+| `-E` / `-e` | 输出英文界面与报告 |
+| `-d <dir>` / `-D <dir>` | 指定 BenchOS 临时工作目录 |
+
+## 致谢与协议
+
+- 本项目基于 [LloydAsp/NodeQuality](https://github.com/LloydAsp/NodeQuality)（AGPLv3）修改维护，继续遵循 [GNU AGPLv3](LICENSE) 开源。
+- 配套测试脚本基于 [xykt](https://github.com/xykt) 2026-12-12 协议变更前的纯 **AGPLv3** 历史版本独立维护：[HardwareQuality](https://github.com/mihomoQ/HardwareQuality)（`229e193`）· [IPQuality](https://github.com/mihomoQ/IPQuality)（`7eb9bd0`）· [NetQuality](https://github.com/mihomoQ/NetQuality)（`709e767`）。
