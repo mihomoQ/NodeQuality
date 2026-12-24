@@ -1,4 +1,10 @@
 #!/bin/bash
+# ==============================================================================
+# Project:   NodeQuality (https://github.com/mihomoQ/NodeQuality)
+# Upstream:  https://github.com/LloydAsp/NodeQuality (AGPL-3.0)
+# Modified:  2026-12-24 by mihomoQ (ad-free, pinned AGPL-3.0 HQ/NQ & forked IQ)
+# License:   GNU Affero General Public License v3.0 (AGPL-3.0) - see LICENSE
+# ==============================================================================
 
 current_time="$(date +%Y_%m_%d_%H_%M_%S)"
 work_dir=".nodequality$current_time"
@@ -572,7 +578,7 @@ function run_HardwareQuality(){
     [[ "$run_hardware_quality_test" =~ ^[Vv]$ ]] && params=" -V"
     pre_fetch_info # HQ预处理
     payload=$(declare -p osinfo meminfo diskinfo) # HQ预处理
-    _nq_curl_no_ad -Ls https://Hardware.Check.Place | chroot_run "env NQENV=$(printf '%q' "$payload") bash -s -- $opt_lang $params -y -o /result/$hardware_quality_json_filename" # HQ预处理
+    _nq_curl_no_ad -Ls https://raw.githubusercontent.com/xykt/HardwareQuality/229e1934dc4681c4e2e304f25996ad85c4025f16/hardware.sh | chroot_run "env NQENV=$(printf '%q' "$payload") bash -s -- $opt_lang $params -y -o /result/$hardware_quality_json_filename" # HQ预处理
     # 原始语句为：chroot_run bash <(curl -Ls https://Hardware.Check.Place) $opt_lang -y -o /result/$hardware_quality_json_filename
 }
 
@@ -584,11 +590,11 @@ function run_ip_quality(){
 function run_net_quality(){
     local params=""
     [[ "$run_net_quality_test" =~ ^[Ll]$ ]] && params=" -L"
-    chroot_run bash <(_nq_curl_no_ad -Ls https://Net.Check.Place) $opt_ipv $opt_lang $params -y -o /result/$net_quality_json_filename
+    chroot_run bash <(_nq_curl_no_ad -Ls https://raw.githubusercontent.com/xykt/NetQuality/709e7670e9b2c8be7fa6cfbfb1d606c789dd5ad9/net.sh) $opt_ipv $opt_lang $params -y -o /result/$net_quality_json_filename
 }
 
 function run_net_trace(){
-    chroot_run bash <(_nq_curl_no_ad -Ls https://Net.Check.Place) $opt_ipv $opt_lang -R -n -S 123 -o /result/$backroute_trace_json_filename
+    chroot_run bash <(_nq_curl_no_ad -Ls https://raw.githubusercontent.com/xykt/NetQuality/709e7670e9b2c8be7fa6cfbfb1d606c789dd5ad9/net.sh) $opt_ipv $opt_lang -R -n -S 123 -o /result/$backroute_trace_json_filename
 }
 
 uploadAPI="https://api.nodequality.com/api/v1/record"

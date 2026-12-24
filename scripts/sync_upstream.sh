@@ -24,6 +24,18 @@ UPSTREAM_REF="upstream/${UPSTREAM_BRANCH}"
 UPSTREAM_SHA="$(git rev-parse "$UPSTREAM_REF")"
 UPSTREAM_SHORT="$(git rev-parse --short "$UPSTREAM_REF")"
 
+# Guard: require verbatim GNU AGPLv3 LICENSE (exact LF SHA-256) before merging any upstream commit
+EXPECTED_AGPL_SHA256="8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"
+if ! git cat-file -e "${UPSTREAM_REF}:LICENSE" 2>/dev/null; then
+    echo "ERROR: Upstream commit ${UPSTREAM_SHORT} removed LICENSE; aborting sync." >&2
+    exit 1
+fi
+UPSTREAM_LIC_SHA="$(git show "${UPSTREAM_REF}:LICENSE" | tr -d '\r' | sha256sum | awk '{print $1}')"
+if [[ "$UPSTREAM_LIC_SHA" != "$EXPECTED_AGPL_SHA256" ]]; then
+    echo "ERROR: Upstream LICENSE hash (${UPSTREAM_LIC_SHA}) != verbatim GNU AGPLv3 (${EXPECTED_AGPL_SHA256}); aborting sync." >&2
+    exit 1
+fi
+
 if git merge-base --is-ancestor "$UPSTREAM_SHA" HEAD; then
     echo "Already up to date with upstream (${UPSTREAM_SHORT})."
     "$PYTHON_BIN" scripts/verify_no_ads.py NodeQuality.sh --repo "$FORK_REPO"

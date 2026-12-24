@@ -42,9 +42,9 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Verify pinned AGPL-3.0 scripts & ad stripping
+        run: python3 scripts/verify_no_ads.py NodeQuality.sh --repo "${{ github.repository }}" --live
+
       - name: Push synced changes
         if: steps.sync.outputs.changed == 'true'
         run: git push origin main
-
-      - name: Verify live Check.Place ad stripping
-        run: python3 scripts/verify_no_ads.py NodeQuality.sh --repo "${{ github.repository }}" --live

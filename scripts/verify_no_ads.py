@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -19,15 +20,19 @@ from patch_nodequality import (
     CURL_TARGET_RE,
     HELPER_END,
     HELPER_START,
+    HQ_AGPL_URL,
+    HW_CHECK_PLACE_URL_RE,
     IP_CHECK_PLACE_URL_RE,
+    NET_CHECK_PLACE_URL_RE,
+    NQ_AGPL_URL,
     TARGET_URL_RE,
     default_ipquality_url,
     patch_content,
 )
 
 LIVE_CHECKPLACE_SCRIPTS = [
-    ("HardwareQuality", "https://Hardware.Check.Place"),
-    ("NetQuality", "https://Net.Check.Place"),
+    ("HardwareQuality (AGPL-3.0 pinned)", HQ_AGPL_URL),
+    ("NetQuality (AGPL-3.0 pinned)", NQ_AGPL_URL),
 ]
 
 
@@ -117,12 +122,25 @@ def verify_static(script_path: Path, repo: str, bash_bin: str) -> str:
         if hchk.returncode != 0:
             raise AssertionError(f"bash -n failed on {header_path}:\n{hchk.stderr.decode('utf-8', 'replace')}")
 
-    # Verify IP.Check.Place was redirected to forked IPQuality
-    expected_ipq = default_ipquality_url(repo)
-    if expected_ipq not in text:
-        raise AssertionError(f"Expected forked IPQuality URL {expected_ipq} in NodeQuality.sh")
+    # Verify strict AGPL-3.0 baseline & pinned sub-scripts
+    if "GNU Affero General Public License v3.0 (AGPL-3.0)" not in text:
+        raise AssertionError("Missing AGPL-3.0 modification notice in NodeQuality.sh")
+    if "XYCS-1.0" in text:
+        raise AssertionError("Unexpected XYCS-1.0 reference in NodeQuality.sh")
+    lic_path = script_path.resolve().parent / "LICENSE"
+    if not lic_path.is_file():
+        raise AssertionError("NodeQuality LICENSE file is missing!")
+    lic_norm = lic_path.read_bytes().replace(b"\r\n", b"\n")
+    if hashlib.sha256(lic_norm).hexdigest() != "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef":
+        raise AssertionError("NodeQuality LICENSE does not match verbatim GNU AGPLv3 SHA-256!")
 
-    # Verify all Check.Place / IPQuality calls are routed through _nq_curl_no_ad
+    expected_ipq = default_ipquality_url(repo)
+    approved_urls = {HQ_AGPL_URL, expected_ipq, NQ_AGPL_URL}
+    for req_url in approved_urls:
+        if req_url not in text:
+            raise AssertionError(f"Expected pinned AGPL-3.0 URL {req_url} in NodeQuality.sh")
+
+    # Verify all Check.Place / xykt / IPQuality URLs on active lines are strictly allowlisted and wrapped
     in_helper = False
     wrapped_count = 0
     for lineno, line in enumerate(text.splitlines(), start=1):
@@ -134,9 +152,18 @@ def verify_static(script_path: Path, repo: str, bash_bin: str) -> str:
             continue
         if in_helper or line.lstrip().startswith("#"):
             continue
-        if IP_CHECK_PLACE_URL_RE.search(line):
-            raise AssertionError(f"Unredirected IP.Check.Place call on line {lineno}: {line}")
-        if TARGET_URL_RE.search(line):
+        for unpinned_re, label in (
+            (HW_CHECK_PLACE_URL_RE, "Hardware.Check.Place"),
+            (IP_CHECK_PLACE_URL_RE, "IP.Check.Place"),
+            (NET_CHECK_PLACE_URL_RE, "Net.Check.Place"),
+        ):
+            if unpinned_re.search(line):
+                raise AssertionError(f"Unpinned {label} call on line {lineno}: {line}")
+        found_targets = [u for u in re.findall(r"https?://[^\s\"'|)>]+", line) if TARGET_URL_RE.search(u)]
+        if found_targets:
+            for u in found_targets:
+                if u not in approved_urls:
+                    raise AssertionError(f"Unapproved Check.Place/xykt URL on line {lineno}: {u}")
             if CURL_TARGET_RE.search(line):
                 raise AssertionError(f"Unpatched curl call on line {lineno}: {line}")
             if "_nq_curl_no_ad" not in line:
@@ -240,6 +267,9 @@ def verify_live(helper_code: str, bash_bin: str, repo: str) -> None:
         with urllib.request.urlopen(req, timeout=20) as resp:
             original = resp.read().decode("utf-8")
 
+        if "XYCS-1.0" in original:
+            raise AssertionError(f"Live {name}: fetched script contains XYCS-1.0 instead of AGPL-3.0!")
+
         stripped = strip_with_real_helper(bash_bin, helper_code, original)
 
         # 1. Valid bash syntax
@@ -295,6 +325,8 @@ def verify_live(helper_code: str, bash_bin: str, repo: str) -> None:
             raise AssertionError(f"Live forked IPQuality missing {fn}()")
     if re.search(r"ref/(?:ad[^\s\"']*|sponsor)\.ans", ipq_stripped):
         raise AssertionError("Live forked IPQuality contains ad .ans reference!")
+    if "XYCS-1.0" in ipq_stripped:
+        raise AssertionError("Live forked IPQuality contains XYCS-1.0!")
     print(f"[PASS] Live check: Forked IPQuality ({ipq_url}) -> syntax OK, 0 ads, Reddit/InstagramAudio/Meta present")
 
 

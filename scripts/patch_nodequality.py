@@ -10,8 +10,12 @@ from pathlib import Path
 
 HELPER_START = "# >>> NQ_NO_ADS_HELPER_START"
 HELPER_END = "# <<< NQ_NO_ADS_HELPER_END"
-NQ_HEADER_VERSION = "v2026-12-11"
+NQ_HEADER_VERSION = "v2026-12-24"
 NQ_SHORT_CMD = "bash <(curl -sL https://ba.sh/NodeQuality)"
+HQ_AGPL_COMMIT = "229e1934dc4681c4e2e304f25996ad85c4025f16"
+NQ_AGPL_COMMIT = "709e7670e9b2c8be7fa6cfbfb1d606c789dd5ad9"
+HQ_AGPL_URL = f"https://raw.githubusercontent.com/xykt/HardwareQuality/{HQ_AGPL_COMMIT}/hardware.sh"
+NQ_AGPL_URL = f"https://raw.githubusercontent.com/xykt/NetQuality/{NQ_AGPL_COMMIT}/net.sh"
 
 
 def build_header_script(repo: str, version: str = NQ_HEADER_VERSION) -> str:
@@ -78,8 +82,18 @@ TARGET_URL_RE = re.compile(
     re.IGNORECASE,
 )
 
+HW_CHECK_PLACE_URL_RE = re.compile(
+    r"https?://hardware\.check\.place\b",
+    re.IGNORECASE,
+)
+
 IP_CHECK_PLACE_URL_RE = re.compile(
     r"https?://ip\.check\.place\b",
+    re.IGNORECASE,
+)
+
+NET_CHECK_PLACE_URL_RE = re.compile(
+    r"https?://net\.check\.place\b",
     re.IGNORECASE,
 )
 
@@ -127,6 +141,23 @@ def patch_content(source: str, repo: str, ipquality_url: str | None = None) -> s
     # Normalize CRLF/CR to LF
     text = source.replace("\r\n", "\n").replace("\r", "\n")
     text = strip_existing_helper(text)
+    text = re.sub(
+        r"^# =+\n# Project:   NodeQuality.*?\n# =+\n",
+        "",
+        text,
+        count=1,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    agpl_notice = (
+        "# ==============================================================================\n"
+        f"# Project:   NodeQuality (https://github.com/{repo})\n"
+        "# Upstream:  https://github.com/LloydAsp/NodeQuality (AGPL-3.0)\n"
+        "# Modified:  2026-12-24 by mihomoQ (ad-free, pinned AGPL-3.0 HQ/NQ & forked IQ)\n"
+        "# License:   GNU Affero General Public License v3.0 (AGPL-3.0) - see LICENSE\n"
+        "# ==============================================================================\n"
+    )
+    if text.startswith("#!/bin/bash\n"):
+        text = "#!/bin/bash\n" + agpl_notice + text[len("#!/bin/bash\n"):]
     ipq_url = ipquality_url or default_ipquality_url(repo)
 
     # 0. Update start_ascii() GitHub repo link and short-link Command line
@@ -156,7 +187,9 @@ def patch_content(source: str, repo: str, ipquality_url: str | None = None) -> s
     helper_inserted = False
     raw_prefix_updated = False
     checkplace_calls = 0
+    hq_redirected = 0
     ipquality_redirected = 0
+    nq_redirected = 0
 
     for idx, line in enumerate(lines):
         stripped = line.lstrip()
@@ -185,12 +218,24 @@ def patch_content(source: str, repo: str, ipquality_url: str | None = None) -> s
                 f"update scripts/patch_nodequality.py to handle this layout:\n{line}"
             )
 
-        # 3b. Redirect IP.Check.Place to our enhanced ad-free IPQuality fork
+        # 3b. Pin Hardware.Check.Place & Net.Check.Place to last AGPL-3.0 commits and redirect IP.Check.Place to fork
+        if HW_CHECK_PLACE_URL_RE.search(line):
+            line, redir_count = HW_CHECK_PLACE_URL_RE.subn(HQ_AGPL_URL, line)
+            hq_redirected += redir_count
+        elif HQ_AGPL_URL in line:
+            hq_redirected += 1
+
         if IP_CHECK_PLACE_URL_RE.search(line):
             line, redir_count = IP_CHECK_PLACE_URL_RE.subn(ipq_url, line)
             ipquality_redirected += redir_count
         elif ipq_url in line:
             ipquality_redirected += 1
+
+        if NET_CHECK_PLACE_URL_RE.search(line):
+            line, redir_count = NET_CHECK_PLACE_URL_RE.subn(NQ_AGPL_URL, line)
+            nq_redirected += redir_count
+        elif NQ_AGPL_URL in line:
+            nq_redirected += 1
 
         # 4. Rewrite curl calls fetching Check.Place / IPQuality scripts to _nq_curl_no_ad
         if TARGET_URL_RE.search(line):
@@ -222,14 +267,18 @@ def patch_content(source: str, repo: str, ipquality_url: str | None = None) -> s
         insert_at = 1 if out_lines and out_lines[0].startswith("#!") else 0
         out_lines[insert_at:insert_at] = [""] + helper_block.split("\n") + [""]
 
-    if checkplace_calls < 1:
+    if checkplace_calls < 4:
         raise RuntimeError(
-            "Expected at least 1 Check.Place/IPQuality invocation in NodeQuality.sh, found 0."
+            f"Expected >=4 Check.Place/AGPL script invocations in NodeQuality.sh, found {checkplace_calls}."
         )
+    if hq_redirected < 1:
+        raise RuntimeError("Expected Hardware.Check.Place to be pinned to AGPL-3.0 commit, found 0 matches.")
     if ipquality_redirected < 1:
         raise RuntimeError(
             "Expected IP.Check.Place to be redirected to the forked IPQuality URL, found 0 matches."
         )
+    if nq_redirected < 2:
+        raise RuntimeError(f"Expected >=2 Net.Check.Place calls pinned to AGPL-3.0 commit, found {nq_redirected}.")
 
     result = "\n".join(out_lines)
     if not result.endswith("\n"):
