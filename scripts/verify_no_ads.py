@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -260,6 +262,23 @@ echo "ALT_OK ADLines=$ADLines"
     print("[PASS] Synthetic ad-stripping unit tests")
 
 
+def _fetch_text(url: str, attempts: int = 4) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": "curl/8.5.0"})
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                return resp.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (429, 500, 502, 503, 504) or attempt == attempts:
+                raise
+            time.sleep(2 ** attempt)
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == attempts:
+                raise
+            time.sleep(2 ** attempt)
+    raise AssertionError(f"Unreachable retry loop for {url}")
+
+
 def verify_live(helper_code: str, bash_bin: str, repo: str) -> None:
     live_targets = [
         ("Standalone HardwareQuality", default_hardwarequality_url(repo), ("check_Hardware", "show_head")),
@@ -271,9 +290,7 @@ def verify_live(helper_code: str, bash_bin: str, repo: str) -> None:
         ),
     ]
     for name, url, req_fns in live_targets:
-        req = urllib.request.Request(url, headers={"User-Agent": "curl/8.5.0"})
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            original = resp.read().decode("utf-8")
+        original = _fetch_text(url)
 
         if "XYCS-1.0" in original:
             raise AssertionError(f"Live {name}: fetched script contains XYCS-1.0 instead of AGPL-3.0!")
